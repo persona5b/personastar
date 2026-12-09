@@ -382,17 +382,19 @@ function logout() {
 const ORB_LAYOUT = {
   desktop: {
     ja: { x: 50, y: 15 },
+    soon: { x: 8, y: 63 },
     fd: { x: 23, y: 63 },
     oa: { x: 39, y: 63 },
     mm: { x: 61, y: 63 },
     ak: { x: 77, y: 63 }
   },
   mobile: {
-    ja: { x: 50, y: 10 },
-    fd: { x: 28, y: 42 },
-    oa: { x: 28, y: 76 },
-    mm: { x: 72, y: 42 },
-    ak: { x: 72, y: 76 }
+    ja: { x: 50, y: 7 },
+    soon: { x: 14, y: 40 },
+    fd: { x: 44, y: 40 },
+    oa: { x: 78, y: 40 },
+    mm: { x: 30, y: 74 },
+    ak: { x: 68, y: 74 }
   }
 };
 
@@ -418,6 +420,28 @@ function drawLines() {
   if (!jaOrb) return;
   const jaCenter = orbCenter(jaOrb, rect);
   const jaR = jaOrb.offsetWidth / 2;
+
+  // New "SOON" face flows out of F.D to its left.
+  const soonOrb = document.querySelector('.orb[data-id="soon"]');
+  const fdOrb = document.querySelector('.orb[data-id="fd"]');
+  if (soonOrb && fdOrb) {
+    const fc = orbCenter(fdOrb, rect);
+    const fr = fdOrb.offsetWidth / 2;
+    const sc = orbCenter(soonOrb, rect);
+    const sr = soonOrb.offsetWidth / 2;
+    const sd = "M " + (fc.x - fr * 0.85) + " " + fc.y +
+               " C " + (fc.x - (fc.x - sc.x) * 0.5) + " " + fc.y +
+               ", " + (sc.x + (fc.x - sc.x) * 0.5) + " " + sc.y +
+               ", " + (sc.x + sr * 0.85) + " " + sc.y;
+    const soonBase = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    soonBase.setAttribute("class", "line-base");
+    soonBase.setAttribute("d", sd);
+    lineSvg.appendChild(soonBase);
+    const soonFlow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    soonFlow.setAttribute("class", "line-flow teal");
+    soonFlow.setAttribute("d", sd);
+    lineSvg.appendChild(soonFlow);
+  }
 
   const children = ["fd", "oa", "mm", "ak"];
   children.forEach((id) => {
@@ -456,13 +480,105 @@ function orbCenter(orb, containerRect) {
 }
 
 /* ------------------------------------------------------------
-   9. DOSSIER RENDERER
+   9. AUTHOR-CODE LOCKS — SOON face & J.A.
+   Codes are never stored in plain form: only their hashes live
+   here, and they are never displayed in the UI. They are shared
+   privately by the author (WhatsApp button inside the modal).
+   ------------------------------------------------------------ */
+const UNLOCK_KEY = "persona_unlock_v1";
+const UNLOCKS = { soon: false, ja: false };
+try { Object.assign(UNLOCKS, JSON.parse(localStorage.getItem(UNLOCK_KEY) || "{}")); } catch (e) {}
+
+function codeHash(str) {
+  let x = 7;
+  for (let i = 0; i < str.length; i++) x = ((x * 31) + str.charCodeAt(i)) >>> 0;
+  return x;
+}
+const HASH_SOON = 7974274; /* author code for the new face */
+const HASH_JA = 8031657;   /* author code to unseal J.A.   */
+
+function saveUnlocks() {
+  try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(UNLOCKS)); } catch (e) {}
+}
+
+function syncOrbLocks() {
+  const soonOrb = document.querySelector('.orb[data-id="soon"]');
+  const jaOrb = document.querySelector('.orb[data-id="ja"]');
+  if (soonOrb) soonOrb.classList.toggle("is-locked", !UNLOCKS.soon);
+  if (jaOrb) jaOrb.classList.toggle("is-locked", !UNLOCKS.ja);
+}
+
+const codeModal = {
+  el: $("code-modal"),
+  input: $("code-modal-input"),
+  feedback: $("code-modal-feedback"),
+  target: null,
+  open(target) {
+    this.target = target;
+    const isSoon = target === "soon";
+    $("code-modal-kicker").textContent = isSoon ? "EARLY ACCESS" : "RESTRICTED FILE";
+    $("code-modal-title").textContent = isSoon ? "KARAKTER BARU" : "J.A — THE AUTHOR";
+    $("code-modal-msg").innerHTML = isSoon
+      ? "Karakter baru ini <b>sedang di garap</b>. Pengunjung bisa membuka akses awal dengan <b>kode author</b>."
+      : "File J.A. <b>terkunci</b>. Hanya bisa dibuka dengan <b>kode author</b>.";
+    this.input.value = "";
+    this.setFeedback("", "");
+    this.el.classList.remove("hidden");
+    setTimeout(() => this.input.focus(), 60);
+  },
+  close() {
+    this.el.classList.add("hidden");
+    this.target = null;
+  },
+  setFeedback(err, ok) {
+    this.feedback.className = "code-modal-feedback" + (err ? " error" : ok ? " ok" : "");
+    this.feedback.textContent = err || ok || "";
+  },
+  submit() {
+    if (!this.target) return;
+    const expected = this.target === "soon" ? HASH_SOON : HASH_JA;
+    if (codeHash(this.input.value.trim()) === expected) {
+      UNLOCKS[this.target] = true;
+      saveUnlocks();
+      syncOrbLocks();
+      drawLines();
+      this.setFeedback("", this.target === "soon"
+        ? "Akses awal terbuka — wajah baru bisa dibuka sekarang."
+        : "J.A. telah terbuka.");
+      audio.playClick();
+      setTimeout(() => { this.close(); }, 900);
+    } else {
+      this.setFeedback("Kode salah. Kode author hanya dibagikan oleh author.", "");
+      audio.playClick();
+      this.input.value = "";
+    }
+  }
+};
+
+function initCodeModal() {
+  $("code-submit").addEventListener("click", () => codeModal.submit());
+  $("code-modal-close").addEventListener("click", () => codeModal.close());
+  codeModal.input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") codeModal.submit();
+  });
+  codeModal.el.addEventListener("click", (e) => {
+    if (e.target === codeModal.el) codeModal.close();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !codeModal.el.classList.contains("hidden")) codeModal.close();
+  });
+}
+
+/* ------------------------------------------------------------
+   10. CONSTELLATION ORBS
    ------------------------------------------------------------ */
 function initOrbs() {
   document.querySelectorAll(".orb").forEach((orb) => {
     orb.addEventListener("click", () => {
       const id = orb.getAttribute("data-id");
       audio.playClick();
+      if (id === "soon" && !UNLOCKS.soon) { codeModal.open("soon"); return; }
+      if (id === "ja" && !UNLOCKS.ja) { codeModal.open("ja"); return; }
       openDossier(id);
     });
   });
@@ -477,11 +593,45 @@ function openDossier(id) {
   cinematicTo(() => {
     if (id === "ja") {
       renderJADossier();
+    } else if (id === "soon") {
+      renderSoonDossier();
     } else {
       renderCharacterDossier(CHARACTER_MAP[id]);
     }
     showView("dossier");
   });
+}
+
+/* Early-access dossier for the unlocked new face. */
+function renderSoonDossier() {
+  document.body.classList.remove("ja-mode");
+  dossierCode.textContent = "SUBJECT ?? // EARLY ACCESS";
+
+  dossierContent.innerHTML =
+    '<div class="dossier-body">' +
+      '<div class="portrait-col">' +
+        '<div class="portrait soon-portrait"><span class="soon-mark">?</span></div>' +
+        '<div class="portrait-caption">SUBJECT ?? // EARLY ACCESS</div>' +
+      "</div>" +
+      '<div class="dossier-info">' +
+        '<span class="ja-stage-tag soon-tag">EARLY ACCESS // ACTIVE</span>' +
+        '<h2 class="dossier-name" style="color:#8fe6dd">???</h2>' +
+        '<p class="dossier-title" style="color:rgba(143,230,221,.75)">THE UNKNOWN</p>' +
+        '<div class="dossier-meta">' +
+          metaRow("STATUS", "IN DEVELOPMENT", "s-redacted") +
+          metaRow("DESIGNATION", "REDACTED", "s-redacted") +
+          metaRow("PERSONALITY", "UNKNOWN", "s-redacted") +
+          metaRow("ARCHIVE ENTRY", "SUBJECT ?? // EARLY ACCESS") +
+        "</div>" +
+        '<div class="dossier-section-label">RECORD</div>' +
+        '<div class="dossier-about">' +
+          "<p>Karakter baru ini masih sedang di garap oleh author.</p>" +
+          "<p>Akses awal sudah aktif untukmu — catatan lengkap akan muncul di sini begitu record-nya selesai ditulis.</p>" +
+        "</div>" +
+        '<div class="dossier-section-label">TRAITS</div>' +
+        traitChips(["SOON", "UNKNOWN", "IN PROGRESS"]) +
+      "</div>" +
+    "</div>";
 }
 
 function exitDossier() {
@@ -545,7 +695,8 @@ function renderCharacterDossier(ch) {
 }
 
 /* ------------------------------------------------------------
-   10. J.A. OWNER-ONLY REVEAL SEQUENCE
+   11. J.A. REVEAL SEQUENCE (unlocked with the author code)
+   Stages 1–5 are denial layers; stage 6 is the final reveal.
    ------------------------------------------------------------ */
 function getJAStageIndex() {
   let idx = 0;
@@ -663,6 +814,8 @@ function init() {
   starfield.init();
   initLogin();
   initOrbs();
+  initCodeModal();
+  syncOrbLocks();
 
   soundToggle.addEventListener("click", () => audio.toggle());
   $("btn-logout").addEventListener("click", logout);
