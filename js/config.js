@@ -56,7 +56,7 @@ const ARCHIVE_CONFIG = {
     { name: "Shawn Hayes",  code: "4770" },
     { name: "Luca",      code: "9598" },
     { name: "Ricky",     code: "8592" },
-    { name: "Asharel",   code: "3901 },
+    { name: "Asharel",   code: "3901" },
     { name: "Jyeri",     code: "1406" },
     { name: "Nadira",    code: "3202" },
      
