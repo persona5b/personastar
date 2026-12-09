@@ -42,7 +42,24 @@ const ARCHIVE_CONFIG = {
     { name: "Jane",      code: "6869" },
     { name: "Sean",      code: "2309" },
     { name: "Tamu",      code: "0000" },
-    { name: "Zevran",    code: "1580" }
+    { name: "Zevran",    code: "1580" },
+    { name: "Senja",     code: "0792" },
+    { name: "Elio",      code: "1415" },
+    { name: "Mitchell",  code: "1629" },
+    { name: "Hiro",      code: "4185" },
+    { name: "Adara",     code: "0970" },
+    { name: "Gisella",   code: "4856" },
+    { name: "Fabio",     code: "3355" },
+    { name: "Letha",     code: "0563" },
+    { name: "Kendrick",  code: "3230" },
+    { name: "Luwi",      code: "3928" },
+    { name: "Shawn Hayes",  code: "4770" },
+    { name: "Luca",      code: "9598" },
+    { name: "Ricky",     code: "8592" },
+    { name: "Asharel",   code: "3901 },
+    { name: "Jyeri",     code: "1406" },
+    { name: "Nadira",    code: "3202" },
+     
   ],
 
   /* Reserved OWNER login (optional). J.A. dossier is open to all users. */
